@@ -1,6 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronDown,
+  Image,
+  Camera,
+  Printer,
+  TrendingUp,
+  Clock,
+} from 'lucide-react';
 import { api } from '@/lib/api';
 import {
   ID_PHOTO_LABELS,
@@ -18,6 +26,8 @@ export default function CustomerDetail() {
   const [customer, setCustomer] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'id_photo' | 'printing'>('id_photo');
+  const [expandedIdPhoto, setExpandedIdPhoto] = useState<number | null>(null);
+  const [expandedPrinting, setExpandedPrinting] = useState<number | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -27,8 +37,37 @@ export default function CustomerDetail() {
       .finally(() => setLoading(false));
   }, [id]);
 
+  const idPhotoOrders = customer?.id_photo_orders || [];
+  const printingOrders = customer?.printing_orders || [];
+
+  const totalSpent = [...idPhotoOrders, ...printingOrders].reduce(
+    (sum, order) => sum + (order.price || 0),
+    0
+  );
+
+  const lastOrderDate = (() => {
+    const allDates = [...idPhotoOrders, ...printingOrders]
+      .map((o) => o.created_at)
+      .filter(Boolean);
+    if (allDates.length === 0) return null;
+    return allDates.reduce((latest, date) =>
+      new Date(date) > new Date(latest) ? date : latest
+    );
+  })();
+
+  const backgroundColors: Record<string, string> = {
+    red: 'bg-red-500',
+    white: 'bg-white border border-gray-200',
+    blue: 'bg-blue-500',
+  };
+
   if (loading) {
-    return <div className="animate-pulse space-y-4 mt-6"><div className="h-8 bg-gray-200 rounded w-40" /><div className="h-32 bg-gray-100 rounded-xl" /></div>;
+    return (
+      <div className="animate-pulse space-y-4 mt-6">
+        <div className="h-8 bg-gray-200 rounded w-40" />
+        <div className="h-32 bg-gray-100 rounded-xl" />
+      </div>
+    );
   }
 
   if (!customer) {
@@ -36,7 +75,7 @@ export default function CustomerDetail() {
   }
 
   return (
-    <div>
+    <div className="space-y-6">
       <button
         onClick={() => navigate('/customers')}
         className="inline-flex items-center gap-1 text-forest-600 hover:text-forest-700 text-sm font-medium"
@@ -45,25 +84,60 @@ export default function CustomerDetail() {
         返回客户列表
       </button>
 
-      <div className="card p-6 mt-4">
-        <h2 className="font-serif font-bold text-xl text-forest-700">{customer.name}</h2>
-        <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-          <div>
-            <span className="text-gray-400">手机号</span>
-            <p className="text-gray-700 mt-0.5">{customer.phone}</p>
+      <div className="card p-6">
+        <div className="flex items-start gap-4">
+          <div className="flex-1">
+            <h1 className="font-serif font-bold text-3xl text-forest-700">
+              {customer.name}
+            </h1>
+            <p className="text-gray-500 mt-1">{customer.phone}</p>
           </div>
-          <div>
-            <span className="text-gray-400">注册日期</span>
-            <p className="text-gray-700 mt-0.5">{customer.created_at ? formatDate(customer.created_at) : '-'}</p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6">
+          <div className="bg-gradient-to-br from-amber-50 to-amber-100 rounded-xl p-4 border border-amber-200">
+            <div className="flex items-center gap-2 text-amber-600 text-sm font-medium">
+              <TrendingUp className="w-4 h-4" />
+              累计消费
+            </div>
+            <div className="mt-2 text-2xl font-bold text-amber-700">
+              {formatCurrency(totalSpent)}
+            </div>
           </div>
-          <div>
-            <span className="text-gray-400">总订单数</span>
-            <p className="text-gray-700 mt-0.5">{customer.total_orders ?? 0}</p>
+
+          <div className="bg-gradient-to-br from-forest-50 to-forest-100 rounded-xl p-4 border border-forest-200">
+            <div className="flex items-center gap-2 text-forest-600 text-sm font-medium">
+              <Camera className="w-4 h-4" />
+              证件照单数
+            </div>
+            <div className="mt-2 text-2xl font-bold text-forest-700">
+              {idPhotoOrders.length}
+            </div>
+          </div>
+
+          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 border border-blue-200">
+            <div className="flex items-center gap-2 text-blue-600 text-sm font-medium">
+              <Printer className="w-4 h-4" />
+              打印单数
+            </div>
+            <div className="mt-2 text-2xl font-bold text-blue-700">
+              {printingOrders.length}
+            </div>
+          </div>
+
+          <div className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl p-4 border border-gray-200">
+            <div className="flex items-center gap-2 text-gray-600 text-sm font-medium">
+              <Clock className="w-4 h-4" />
+              最近消费
+            </div>
+            <div className="mt-2 text-lg font-bold text-gray-700">
+              {lastOrderDate ? formatDate(lastOrderDate) : '-'}
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="mt-6 flex gap-1 border-b border-gray-200">
+      <div className="flex gap-1 border-b border-gray-200">
         <button
           onClick={() => setActiveTab('id_photo')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
@@ -86,76 +160,239 @@ export default function CustomerDetail() {
         </button>
       </div>
 
-      <div className="mt-4">
+      <div>
         {activeTab === 'id_photo' ? (
-          <div className="card overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-forest-50 text-forest-700">
-                  <th className="text-left px-4 py-3 font-medium">规格</th>
-                  <th className="text-left px-4 py-3 font-medium">背景色</th>
-                  <th className="text-left px-4 py-3 font-medium">金额</th>
-                  <th className="text-left px-4 py-3 font-medium">状态</th>
-                  <th className="text-left px-4 py-3 font-medium">时间</th>
-                </tr>
-              </thead>
-              <tbody>
-                {customer.id_photo_orders?.length > 0 ? (
-                  customer.id_photo_orders.map((order: any) => (
-                    <tr key={order.id} className="border-t border-gray-100 hover:bg-gray-50">
-                      <td className="px-4 py-3">{ID_PHOTO_LABELS[order.size] ?? order.size}</td>
-                      <td className="px-4 py-3">{BACKGROUND_LABELS[order.background] ?? order.background}</td>
-                      <td className="px-4 py-3">{formatCurrency(order.amount)}</td>
-                      <td className="px-4 py-3">
-                        <span className={order.status === 'completed' ? 'badge-completed' : 'badge-pending'}>
+          <div className="space-y-3">
+            {idPhotoOrders.length > 0 ? (
+              idPhotoOrders.map((order: any) => {
+                const isExpanded = expandedIdPhoto === order.id;
+                return (
+                  <div
+                    key={order.id}
+                    className="card overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
+                    onClick={() =>
+                      setExpandedIdPhoto(isExpanded ? null : order.id)
+                    }
+                  >
+                    <div className="p-4 flex items-center gap-4">
+                      {order.photo_url ? (
+                        <img
+                          src={order.photo_url}
+                          alt="证件照"
+                          className="w-[60px] h-[80px] object-cover rounded-lg flex-shrink-0"
+                        />
+                      ) : (
+                        <div className="w-[60px] h-[80px] bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                          <Image className="w-6 h-6 text-gray-400" />
+                        </div>
+                      )}
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-gray-800">
+                            {ID_PHOTO_LABELS[order.size] ?? order.size}
+                          </span>
+                          <span
+                            className={`w-3 h-3 rounded-full ${
+                              backgroundColors[order.background] ||
+                              'bg-gray-300'
+                            }`}
+                            title={
+                              BACKGROUND_LABELS[order.background] ??
+                              order.background
+                            }
+                          />
+                        </div>
+                        <div className="text-sm text-gray-500 mt-1">
+                          {formatDate(order.created_at)}
+                        </div>
+                      </div>
+
+                      <div className="text-right flex-shrink-0">
+                        <div className="font-semibold text-forest-600">
+                          {formatCurrency(order.price)}
+                        </div>
+                        <span
+                          className={
+                            order.status === 'completed'
+                              ? 'badge-completed text-xs'
+                              : 'badge-pending text-xs'
+                          }
+                        >
                           {STATUS_LABELS[order.status] ?? order.status}
                         </span>
-                      </td>
-                      <td className="px-4 py-3 text-gray-500">{order.created_at ? formatDateTime(order.created_at) : '-'}</td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={5} className="text-center py-8 text-gray-400">暂无证件照记录</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                      </div>
+
+                      <ChevronDown
+                        className={`w-5 h-5 text-gray-400 flex-shrink-0 transition-transform duration-200 ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </div>
+
+                    {isExpanded && (
+                      <div className="px-4 pb-4 pt-0 border-t border-gray-100">
+                        <div className="pt-4 flex gap-6">
+                          {order.photo_url ? (
+                            <img
+                              src={order.photo_url}
+                              alt="证件照"
+                              className="w-[200px] object-cover rounded-lg shadow-sm"
+                            />
+                          ) : (
+                            <div className="w-[200px] h-[267px] bg-gray-100 rounded-lg flex items-center justify-center">
+                              <Image className="w-10 h-10 text-gray-400" />
+                            </div>
+                          )}
+
+                          <div className="flex-1 space-y-3 text-sm">
+                            <div>
+                              <span className="text-gray-400">背景色：</span>
+                              <span className="text-gray-700">
+                                {BACKGROUND_LABELS[order.background] ??
+                                  order.background}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-gray-400">下单时间：</span>
+                              <span className="text-gray-700">
+                                {order.created_at
+                                  ? formatDateTime(order.created_at)
+                                  : '-'}
+                              </span>
+                            </div>
+                            {order.note && (
+                              <div>
+                                <span className="text-gray-400">备注：</span>
+                                <span className="text-gray-700">
+                                  {order.note}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            ) : (
+              <div className="card text-center py-12 text-gray-400">
+                暂无证件照记录
+              </div>
+            )}
           </div>
         ) : (
-          <div className="card overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-forest-50 text-forest-700">
-                  <th className="text-left px-4 py-3 font-medium">尺寸</th>
-                  <th className="text-left px-4 py-3 font-medium">数量</th>
-                  <th className="text-left px-4 py-3 font-medium">金额</th>
-                  <th className="text-left px-4 py-3 font-medium">状态</th>
-                  <th className="text-left px-4 py-3 font-medium">时间</th>
-                </tr>
-              </thead>
-              <tbody>
-                {customer.printing_orders?.length > 0 ? (
-                  customer.printing_orders.map((order: any) => (
-                    <tr key={order.id} className="border-t border-gray-100 hover:bg-gray-50">
-                      <td className="px-4 py-3">{PRINT_SIZE_LABELS[order.size] ?? order.size}</td>
-                      <td className="px-4 py-3">{order.quantity}</td>
-                      <td className="px-4 py-3">{formatCurrency(order.amount)}</td>
-                      <td className="px-4 py-3">
-                        <span className={order.status === 'completed' ? 'badge-completed' : 'badge-pending'}>
+          <div className="space-y-3">
+            {printingOrders.length > 0 ? (
+              printingOrders.map((order: any) => {
+                const isExpanded = expandedPrinting === order.id;
+                return (
+                  <div
+                    key={order.id}
+                    className="card overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
+                    onClick={() =>
+                      setExpandedPrinting(isExpanded ? null : order.id)
+                    }
+                  >
+                    <div className="p-4 flex items-center gap-4">
+                      <div className="w-[60px] h-[80px] bg-blue-50 rounded-lg flex items-center justify-center flex-shrink-0">
+                        <Printer className="w-6 h-6 text-blue-500" />
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium text-gray-800">
+                          {PRINT_SIZE_LABELS[order.size] ?? order.size}
+                        </div>
+                        <div className="text-sm text-gray-500 mt-1">
+                          数量：{order.quantity} 张
+                        </div>
+                      </div>
+
+                      <div className="text-right flex-shrink-0">
+                        <div className="font-semibold text-forest-600">
+                          {formatCurrency(order.price)}
+                        </div>
+                        <span
+                          className={
+                            order.status === 'completed'
+                              ? 'badge-completed text-xs'
+                              : 'badge-pending text-xs'
+                          }
+                        >
                           {STATUS_LABELS[order.status] ?? order.status}
                         </span>
-                      </td>
-                      <td className="px-4 py-3 text-gray-500">{order.created_at ? formatDateTime(order.created_at) : '-'}</td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={5} className="text-center py-8 text-gray-400">暂无打印记录</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                      </div>
+
+                      <ChevronDown
+                        className={`w-5 h-5 text-gray-400 flex-shrink-0 transition-transform duration-200 ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </div>
+
+                    {isExpanded && (
+                      <div className="px-4 pb-4 pt-0 border-t border-gray-100">
+                        <div className="pt-4 space-y-3 text-sm">
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <span className="text-gray-400">尺寸：</span>
+                              <span className="text-gray-700">
+                                {PRINT_SIZE_LABELS[order.size] ?? order.size}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-gray-400">数量：</span>
+                              <span className="text-gray-700">
+                                {order.quantity} 张
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-gray-400">单价：</span>
+                              <span className="text-gray-700">
+                                {formatCurrency(
+                                  order.price / (order.quantity || 1)
+                                )}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-gray-400">总价：</span>
+                              <span className="text-forest-600 font-semibold">
+                                {formatCurrency(order.price)}
+                              </span>
+                            </div>
+                          </div>
+                          <div>
+                            <span className="text-gray-400">状态：</span>
+                            <span
+                              className={
+                                order.status === 'completed'
+                                  ? 'badge-completed text-xs'
+                                  : 'badge-pending text-xs'
+                              }
+                            >
+                              {STATUS_LABELS[order.status] ?? order.status}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-gray-400">下单时间：</span>
+                            <span className="text-gray-700">
+                              {order.created_at
+                                ? formatDateTime(order.created_at)
+                                : '-'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            ) : (
+              <div className="card text-center py-12 text-gray-400">
+                暂无打印记录
+              </div>
+            )}
           </div>
         )}
       </div>

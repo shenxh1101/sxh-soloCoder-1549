@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { api } from '@/lib/api';
 import { PRINT_SIZE_LABELS, PRINT_PRICES, formatCurrency, formatDateTime } from '@/lib/pricing';
 import { cn } from '@/lib/utils';
-import { Plus, Search, Check, Printer, AlertTriangle, X } from 'lucide-react';
+import { Plus, Search, Check, Printer, AlertTriangle, X, Package, Minus, CheckCircle } from 'lucide-react';
 
 const SIZE_KEYS = Object.keys(PRINT_SIZE_LABELS);
 
@@ -35,6 +35,7 @@ export default function Printing() {
   const [dateFilter, setDateFilter] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
 
   const [customerSearch, setCustomerSearch] = useState('');
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -73,6 +74,13 @@ export default function Printing() {
     }
   }, [customerSearch, showCustomerDropdown]);
 
+  useEffect(() => {
+    if (successMsg) {
+      const timer = setTimeout(() => setSuccessMsg(''), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [successMsg]);
+
   async function fetchOrders() {
     setLoading(true);
     try {
@@ -110,7 +118,10 @@ export default function Printing() {
   const totalPrice = (PRINT_PRICES[selectedSize] || 0) * quantity;
   const stockQty = getInventoryQty(selectedSize);
   const stockThreshold = getInventoryThreshold(selectedSize);
-  const isLowStock = stockQty <= stockThreshold;
+  const isInsufficient = stockQty < quantity;
+  const isLowStock = stockQty > 0 && stockQty <= stockThreshold;
+  const isHealthyStock = stockQty > stockThreshold;
+  const deficit = quantity - stockQty;
 
   function resetModal() {
     setCustomerSearch('');
@@ -151,16 +162,21 @@ export default function Printing() {
       } else {
         customerId = selectedCustomer!.id;
       }
-      await api.createPrinting({ customer_id: customerId, size: selectedSize, quantity });
+      const result = await api.createPrinting({ customer_id: customerId, size: selectedSize, quantity });
       setShowModal(false);
+      setSuccessMsg(`打印下单成功！扣减 ${quantity} 张，剩余 ${result.inventory.quantity} 张`);
       fetchOrders();
       fetchInventory();
     } catch (err: any) {
-      const msg = err?.message || '创建失败';
-      if (msg.includes('库存不足') || msg.includes('insufficient')) {
-        setSubmitError('库存不足，无法完成打印订单');
+      if (err?.data?.deficit !== undefined) {
+        setSubmitError(`库存不足，还差 ${err.data.deficit} 张（需要 ${err.data.needed} 张，库存 ${err.data.available} 张）`);
       } else {
-        setSubmitError(msg);
+        const msg = err?.message || '创建失败';
+        if (msg.includes('库存不足') || msg.includes('insufficient')) {
+          setSubmitError('库存不足，无法完成打印订单');
+        } else {
+          setSubmitError(msg);
+        }
       }
     } finally {
       setSubmitting(false);
@@ -184,6 +200,13 @@ export default function Printing() {
           新建打印
         </button>
       </div>
+
+      {successMsg && (
+        <div className="flex items-center gap-3 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl">
+          <CheckCircle className="w-5 h-5 flex-shrink-0" />
+          <span className="font-medium">{successMsg}</span>
+        </div>
+      )}
 
       <div className="card p-4">
         <div className="flex items-center gap-4">
@@ -372,32 +395,41 @@ export default function Printing() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">尺寸</label>
                 <div className="grid grid-cols-3 gap-3">
-                  {SIZE_KEYS.map((key) => (
-                    <button
-                      key={key}
-                      onClick={() => setSelectedSize(key)}
-                      className={cn(
-                        'card p-3 text-center rounded-lg transition-all',
-                        selectedSize === key
-                          ? 'border-2 border-forest-600 bg-forest-50'
-                          : 'border border-gray-200 hover:border-gray-300'
-                      )}
-                    >
-                      <Printer className={cn(
-                        'w-5 h-5 mx-auto mb-1',
-                        selectedSize === key ? 'text-forest-600' : 'text-gray-400'
-                      )} />
-                      <span className={cn(
-                        'text-sm font-medium',
-                        selectedSize === key ? 'text-forest-700' : 'text-gray-600'
-                      )}>
-                        {PRINT_SIZE_LABELS[key]}
-                      </span>
-                      <span className="block text-xs text-gray-400 mt-0.5">
-                        {formatCurrency(PRINT_PRICES[key])}/张
-                      </span>
-                    </button>
-                  ))}
+                  {SIZE_KEYS.map((key) => {
+                    const qty = getInventoryQty(key);
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => setSelectedSize(key)}
+                        className={cn(
+                          'card p-3 text-center rounded-lg transition-all',
+                          selectedSize === key
+                            ? 'border-2 border-forest-600 bg-forest-50'
+                            : 'border border-gray-200 hover:border-gray-300'
+                        )}
+                      >
+                        <Printer className={cn(
+                          'w-5 h-5 mx-auto mb-1',
+                          selectedSize === key ? 'text-forest-600' : 'text-gray-400'
+                        )} />
+                        <span className={cn(
+                          'text-sm font-medium',
+                          selectedSize === key ? 'text-forest-700' : 'text-gray-600'
+                        )}>
+                          {PRINT_SIZE_LABELS[key]}
+                        </span>
+                        <span className="block text-xs text-gray-400 mt-0.5">
+                          {formatCurrency(PRINT_PRICES[key])}/张
+                        </span>
+                        <span className="block text-xs mt-1 flex items-center justify-center gap-1">
+                          <Package className="w-3 h-3" />
+                          <span className={qty <= getInventoryThreshold(key) ? 'text-amber-500' : 'text-gray-400'}>
+                            库存: {qty}张
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -408,7 +440,7 @@ export default function Printing() {
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
                     className="w-9 h-9 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50"
                   >
-                    -
+                    <Minus className="w-4 h-4" />
                   </button>
                   <input
                     type="number"
@@ -425,9 +457,38 @@ export default function Printing() {
                     onClick={() => setQuantity(Math.min(100, quantity + 1))}
                     className="w-9 h-9 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50"
                   >
-                    +
+                    <Plus className="w-4 h-4" />
                   </button>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">库存状态</label>
+                {isInsufficient ? (
+                  <div className="flex items-center gap-2 text-red-600 bg-red-50 border border-red-200 px-4 py-3 rounded-xl text-sm">
+                    <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium">库存不足</p>
+                      <p className="text-xs mt-0.5">还差 {deficit} 张（需要 {quantity} 张，库存 {stockQty} 张）</p>
+                    </div>
+                  </div>
+                ) : isLowStock ? (
+                  <div className="flex items-center gap-2 text-amber-700 bg-amber-50 border border-amber-200 px-4 py-3 rounded-xl text-sm">
+                    <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium">库存紧张</p>
+                      <p className="text-xs mt-0.5">仅剩 {stockQty} 张</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-green-600 bg-green-50 border border-green-200 px-4 py-3 rounded-xl text-sm">
+                    <CheckCircle className="w-5 h-5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium">库存充足</p>
+                      <p className="text-xs mt-0.5">当前库存 {stockQty} 张</p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="card p-4 bg-gold-50 border-gold-100">
@@ -440,21 +501,8 @@ export default function Printing() {
                 </p>
               </div>
 
-              {isLowStock && stockQty > 0 && (
-                <div className="flex items-center gap-2 text-red-600 bg-red-50 px-3 py-2 rounded-lg text-sm">
-                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-                  <span>库存不足，仅剩 {stockQty} 张</span>
-                </div>
-              )}
-              {stockQty === 0 && (
-                <div className="flex items-center gap-2 text-red-600 bg-red-50 px-3 py-2 rounded-lg text-sm">
-                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-                  <span>库存已耗尽</span>
-                </div>
-              )}
-
               {submitError && (
-                <div className="flex items-center gap-2 text-red-600 bg-red-50 px-3 py-2 rounded-lg text-sm">
+                <div className="flex items-center gap-2 text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-lg text-sm">
                   <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                   <span>{submitError}</span>
                 </div>
@@ -467,7 +515,7 @@ export default function Printing() {
               </button>
               <button
                 onClick={handleSubmit}
-                disabled={submitting}
+                disabled={submitting || isInsufficient}
                 className="btn-primary flex items-center gap-2 disabled:opacity-50"
               >
                 {submitting ? '提交中...' : '确认打印'}

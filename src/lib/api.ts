@@ -6,7 +6,11 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
     ...options,
   });
   const data = await res.json();
-  if (!data.success) throw new Error(data.error || '请求失败');
+  if (!data.success) {
+    const err: any = new Error(data.error || '请求失败');
+    err.data = data.data;
+    throw err;
+  }
   return data.data;
 }
 
@@ -27,7 +31,7 @@ export const api = {
     return request<any[]>(`/id-photos${qs ? `?${qs}` : ''}`);
   },
   getIdPhoto: (id: number) => request<any>(`/id-photos/${id}`),
-  createIdPhoto: (data: { customer_id: number; size: string; background: string; note?: string }) =>
+  createIdPhoto: (data: { customer_id: number; size: string; background: string; note?: string; photo_url?: string }) =>
     request<any>('/id-photos', { method: 'POST', body: JSON.stringify(data) }),
   updateIdPhoto: (id: number, data: any) =>
     request<any>(`/id-photos/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
@@ -41,14 +45,16 @@ export const api = {
   },
   getPrinting: (id: number) => request<any>(`/printings/${id}`),
   createPrinting: (data: { customer_id: number; size: string; quantity: number }) =>
-    request<any>('/printings', { method: 'POST', body: JSON.stringify(data) }),
+    request<{ order: any; inventory: any }>('/printings', { method: 'POST', body: JSON.stringify(data) }),
   updatePrinting: (id: number, data: any) =>
     request<any>(`/printings/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 
   getInventory: () => request<any[]>('/inventory'),
-  restockInventory: (data: { size: string; quantity: number }) =>
+  restockInventory: (data: { size: string; quantity: number; note?: string }) =>
     request<any>('/inventory/restock', { method: 'POST', body: JSON.stringify(data) }),
   getInventoryAlerts: () => request<any[]>('/inventory/alerts'),
+  getInventoryLogs: (size?: string) =>
+    request<any[]>(`/inventory/logs${size ? `?size=${size}` : ''}`),
 
   getMonthlyStats: (month: string) => request<any>(`/statistics/monthly?month=${month}`),
   getTrend: () => request<any[]>('/statistics/trend'),

@@ -30,6 +30,7 @@ db.exec(`
     price REAL NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'completed')),
     note TEXT DEFAULT '',
+    photo_url TEXT DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(id)
@@ -54,7 +55,24 @@ db.exec(`
     alert_threshold INTEGER NOT NULL DEFAULT 20,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS inventory_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    size TEXT NOT NULL CHECK(size IN ('5inch', '6inch', '7inch')),
+    change_type TEXT NOT NULL CHECK(change_type IN ('restock', 'print')),
+    quantity INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL,
+    related_order_id INTEGER,
+    note TEXT DEFAULT '',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
 `)
+
+const columns = db.prepare("PRAGMA table_info(id_photo_orders)").all() as { name: string }[]
+const hasPhotoUrl = columns.some(c => c.name === 'photo_url')
+if (!hasPhotoUrl) {
+  db.exec('ALTER TABLE id_photo_orders ADD COLUMN photo_url TEXT DEFAULT ""')
+}
 
 const inventoryCount = db.prepare('SELECT COUNT(*) as count FROM inventory').get() as { count: number }
 if (inventoryCount.count === 0) {

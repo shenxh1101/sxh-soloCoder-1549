@@ -61,7 +61,7 @@ router.get('/:id', (req: Request, res: Response): void => {
 
 router.post('/', (req: Request, res: Response): void => {
   try {
-    const { customer_id, size, background, note } = req.body
+    const { customer_id, size, background, note, photo_url } = req.body
 
     if (!customer_id || !size || !background) {
       res.status(400).json({ success: false, error: 'customer_id, size, and background are required' })
@@ -81,8 +81,8 @@ router.post('/', (req: Request, res: Response): void => {
     }
 
     const result = db.prepare(
-      'INSERT INTO id_photo_orders (customer_id, size, background, price, note) VALUES (?, ?, ?, ?, ?)'
-    ).run(customer_id, size, background, price, note || '')
+      'INSERT INTO id_photo_orders (customer_id, size, background, price, note, photo_url) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(customer_id, size, background, price, note || '', photo_url || '')
 
     const order = db.prepare('SELECT * FROM id_photo_orders WHERE id = ?').get(result.lastInsertRowid)
     res.status(201).json({ success: true, data: order })
@@ -94,13 +94,14 @@ router.post('/', (req: Request, res: Response): void => {
 router.put('/:id', (req: Request, res: Response): void => {
   try {
     const { id } = req.params
-    const { status, size, background, note } = req.body
+    const { status, size, background, note, photo_url } = req.body
 
     const existing = db.prepare('SELECT * FROM id_photo_orders WHERE id = ?').get(id) as {
       size: string
       background: string
       note: string
       status: string
+      photo_url: string
     } | undefined
 
     if (!existing) {
@@ -112,11 +113,12 @@ router.put('/:id', (req: Request, res: Response): void => {
     const newBackground = background ?? existing.background
     const newNote = note ?? existing.note
     const newStatus = status ?? existing.status
+    const newPhotoUrl = photo_url ?? existing.photo_url
     const price = PRICING[newSize] ?? PRICING[existing.size]
 
     db.prepare(
-      `UPDATE id_photo_orders SET size = ?, background = ?, note = ?, status = ?, price = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-    ).run(newSize, newBackground, newNote, newStatus, price, id)
+      `UPDATE id_photo_orders SET size = ?, background = ?, note = ?, status = ?, photo_url = ?, price = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+    ).run(newSize, newBackground, newNote, newStatus, newPhotoUrl, price, id)
 
     const order = db.prepare('SELECT * FROM id_photo_orders WHERE id = ?').get(id)
     res.json({ success: true, data: order })

@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
-import { PRINT_SIZE_LABELS } from '@/lib/pricing';
+import { PRINT_SIZE_LABELS, formatDateTime } from '@/lib/pricing';
 import { cn } from '@/lib/utils';
-import { Package, Plus, X, AlertTriangle, CheckCircle } from 'lucide-react';
+import { Package, Plus, X, AlertTriangle, CheckCircle, ChevronDown } from 'lucide-react';
 
 const SIZE_KEYS = Object.keys(PRINT_SIZE_LABELS);
 
@@ -13,18 +13,38 @@ interface InventoryItem {
   alert_threshold: number;
 }
 
+interface InventoryLog {
+  id: number;
+  size: string;
+  change_type: 'restock' | 'print';
+  quantity: number;
+  balance_after: number;
+  related_order_id: number | null;
+  note: string | null;
+  created_at: string;
+}
+
 export default function Inventory() {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [restockSize, setRestockSize] = useState('5inch');
   const [restockQty, setRestockQty] = useState(1);
+  const [restockNote, setRestockNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  const [logs, setLogs] = useState<InventoryLog[]>([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logSizeFilter, setLogSizeFilter] = useState<string>('all');
 
   useEffect(() => {
     fetchInventory();
   }, []);
+
+  useEffect(() => {
+    fetchLogs();
+  }, [logSizeFilter]);
 
   async function fetchInventory() {
     setLoading(true);
@@ -35,6 +55,19 @@ export default function Inventory() {
       setItems([]);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function fetchLogs() {
+    setLogsLoading(true);
+    try {
+      const size = logSizeFilter === 'all' ? undefined : logSizeFilter;
+      const data = await api.getInventoryLogs(size);
+      setLogs(data);
+    } catch {
+      setLogs([]);
+    } finally {
+      setLogsLoading(false);
     }
   }
 
@@ -56,6 +89,7 @@ export default function Inventory() {
   function resetModal() {
     setRestockSize('5inch');
     setRestockQty(1);
+    setRestockNote('');
     setSubmitError('');
   }
 
@@ -70,9 +104,14 @@ export default function Inventory() {
 
     setSubmitting(true);
     try {
-      await api.restockInventory({ size: restockSize, quantity: restockQty });
+      const payload: any = { size: restockSize, quantity: restockQty };
+      if (restockNote.trim()) {
+        payload.note = restockNote.trim();
+      }
+      await api.restockInventory(payload);
       setShowModal(false);
       fetchInventory();
+      fetchLogs();
     } catch (err: any) {
       setSubmitError(err?.message || '入库失败');
     } finally {
@@ -199,6 +238,104 @@ export default function Inventory() {
         </div>
       </div>
 
+      <div className="card p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="section-title mb-0">出入库流水</h2>
+          <div className="relative">
+            <select
+              value={logSizeFilter}
+              onChange={(e) => setLogSizeFilter(e.target.value)}
+              className="select-field pr-8 text-sm appearance-none bg-white"
+            >
+              <option value="all">全部尺寸</option>
+              {SIZE_KEYS.map((size) => (
+                <option key={size} value={size}>
+                  {PRINT_SIZE_LABELS[size]}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
+        </div>
+
+        {logsLoading ? (
+          <div className="text-center py-12 text-gray-400">加载中...</div>
+        ) : logs.length > 0 ? (
+          <div className="relative">
+            {logs.map((log, index) => (
+              <div
+                key={log.id}
+                className={cn(
+                  'relative pl-8 pb-4',
+                  index < logs.length - 1 && 'border-b border-gray-100'
+                )}
+              >
+                <div
+                  className={cn(
+                    'absolute left-2 top-2 w-3 h-3 rounded-full ring-4 ring-white',
+                    log.change_type === 'restock' ? 'bg-green-500' : 'bg-orange-500'
+                  )}
+                />
+                {index < logs.length - 1 && (
+                  <div className="absolute left-[13px] top-5 w-0.5 h-[calc(100%-0.75rem)] bg-gray-200" />
+                )}
+
+                <div className="flex items-start justify-between gap-4 pt-1">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={cn(
+                          'text-xs font-medium px-2 py-0.5 rounded-full',
+                          log.change_type === 'restock'
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-orange-100 text-orange-700'
+                        )}
+                      >
+                        {log.change_type === 'restock' ? '入库' : '打印扣减'}
+                      </span>
+                      <span className="text-sm font-medium text-gray-700">
+                        {PRINT_SIZE_LABELS[log.size] ?? log.size}相纸
+                      </span>
+                      <span
+                        className={cn(
+                          'text-sm font-semibold',
+                          log.change_type === 'restock' ? 'text-green-600' : 'text-orange-600'
+                        )}
+                      >
+                        {log.change_type === 'restock' ? '+' : '-'}
+                        {log.quantity} 张
+                      </span>
+                    </div>
+                    {log.related_order_id && (
+                      <div className="text-xs text-gray-400 mt-1">
+                        关联订单：#{log.related_order_id}
+                      </div>
+                    )}
+                    {log.note && (
+                      <div className="text-xs text-gray-500 mt-1">
+                        备注：{log.note}
+                      </div>
+                    )}
+                    <div className="text-xs text-gray-400 mt-1">
+                      {formatDateTime(log.created_at)}
+                    </div>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <div className="text-sm font-bold text-gray-700">
+                      剩余 {log.balance_after} 张
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-12 text-gray-400">
+            暂无出入库记录
+          </div>
+        )}
+      </div>
+
       {showModal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4">
@@ -251,6 +388,19 @@ export default function Inventory() {
                     +
                   </button>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  备注（选填）
+                </label>
+                <textarea
+                  className="input-field w-full resize-none"
+                  rows={3}
+                  placeholder="输入备注信息..."
+                  value={restockNote}
+                  onChange={(e) => setRestockNote(e.target.value)}
+                />
               </div>
 
               <div className="card p-4 bg-forest-50 border-forest-100">

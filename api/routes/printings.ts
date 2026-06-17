@@ -82,6 +82,9 @@ router.post('/', (req: Request, res: Response): void => {
 
     const price = unitPrice * quantity
 
+    let needed = 0
+    let available = 0
+
     const createOrder = db.transaction(() => {
       const inventory = db.prepare(
         'SELECT * FROM inventory WHERE size = ?'
@@ -92,6 +95,8 @@ router.post('/', (req: Request, res: Response): void => {
       }
 
       if (inventory.quantity < quantity) {
+        needed = quantity
+        available = inventory.quantity
         throw new Error('Insufficient inventory')
       }
 
@@ -103,15 +108,31 @@ router.post('/', (req: Request, res: Response): void => {
         'INSERT INTO printing_orders (customer_id, size, quantity, price) VALUES (?, ?, ?, ?)'
       ).run(customer_id, size, quantity, price)
 
-      return db.prepare('SELECT * FROM printing_orders WHERE id = ?').get(result.lastInsertRowid)
+      const orderId = result.lastInsertRowid as number
+
+      const updatedInventory = db.prepare(
+        'SELECT * FROM inventory WHERE size = ?'
+      ).get(size)
+
+      db.prepare(
+        `INSERT INTO inventory_logs (size, change_type, quantity, balance_after, related_order_id)
+         VALUES (?, 'print', ?, ?, ?)`
+      ).run(size, quantity, (updatedInventory as { quantity: number }).quantity, orderId)
+
+      const order = db.prepare('SELECT * FROM printing_orders WHERE id = ?').get(orderId)
+      return { order, inventory: updatedInventory }
     })
 
-    const order = createOrder()
-    res.status(201).json({ success: true, data: order })
+    const result = createOrder()
+    res.status(201).json({ success: true, data: result })
   } catch (error) {
     const msg = (error as Error).message
     if (msg === 'Insufficient inventory') {
-      res.status(400).json({ success: false, error: msg })
+      res.status(400).json({
+        success: false,
+        error: msg,
+        data: { needed, available, deficit: needed - available }
+      })
       return
     }
     res.status(500).json({ success: false, error: msg })

@@ -19,16 +19,19 @@ router.get('/monthly', (req: Request, res: Response): void => {
     ).get(month) as { id_photo_count: number; id_photo_revenue: number }
 
     const printingStats = db.prepare(
-      `SELECT COUNT(*) as printing_count, COALESCE(SUM(price), 0) as printing_revenue
+      `SELECT COUNT(*) as printing_count, COALESCE(SUM(quantity), 0) as printing_sheets, COALESCE(SUM(price), 0) as printing_revenue
        FROM printing_orders
        WHERE strftime('%Y-%m', created_at) = ?`
-    ).get(month) as { printing_count: number; printing_revenue: number }
+    ).get(month) as { printing_count: number; printing_sheets: number; printing_revenue: number }
 
     res.json({
       success: true,
       data: {
         id_photo_count: idPhotoStats.id_photo_count,
+        id_photo_revenue: idPhotoStats.id_photo_revenue,
         printing_count: printingStats.printing_count,
+        printing_sheets: printingStats.printing_sheets,
+        printing_revenue: printingStats.printing_revenue,
         total_revenue: idPhotoStats.id_photo_revenue + printingStats.printing_revenue,
       },
     })
@@ -51,19 +54,20 @@ router.get('/trend', (req: Request, res: Response): void => {
     `).all() as { month: string }[]
 
     const trend = months.map(({ month }) => {
-      const idPhotoRevenue = db.prepare(
+      const idPhotoStats = db.prepare(
         `SELECT COALESCE(SUM(price), 0) as revenue FROM id_photo_orders WHERE strftime('%Y-%m', created_at) = ?`
       ).get(month) as { revenue: number }
 
-      const printingRevenue = db.prepare(
-        `SELECT COALESCE(SUM(price), 0) as revenue FROM printing_orders WHERE strftime('%Y-%m', created_at) = ?`
-      ).get(month) as { revenue: number }
+      const printingStats = db.prepare(
+        `SELECT COALESCE(SUM(quantity), 0) as sheets, COALESCE(SUM(price), 0) as revenue FROM printing_orders WHERE strftime('%Y-%m', created_at) = ?`
+      ).get(month) as { sheets: number; revenue: number }
 
       return {
         month,
-        id_photo_revenue: idPhotoRevenue.revenue,
-        printing_revenue: printingRevenue.revenue,
-        total_revenue: idPhotoRevenue.revenue + printingRevenue.revenue,
+        id_photo_revenue: idPhotoStats.revenue,
+        printing_sheets: printingStats.sheets,
+        printing_revenue: printingStats.revenue,
+        total_revenue: idPhotoStats.revenue + printingStats.revenue,
       }
     })
 

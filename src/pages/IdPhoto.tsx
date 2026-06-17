@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Search, X } from 'lucide-react';
+import { Plus, Search, X, Image, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
 import {
   ID_PHOTO_LABELS,
@@ -39,9 +39,12 @@ export default function IdPhoto() {
   const [selectedSize, setSelectedSize] = useState<string>('one_inch');
   const [selectedBackground, setSelectedBackground] = useState<string>('white');
   const [note, setNote] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [previewPhotoUrl, setPreviewPhotoUrl] = useState<string | null>(null);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const price = calcIdPhotoPrice(selectedSize);
 
@@ -127,6 +130,7 @@ export default function IdPhoto() {
         size: selectedSize,
         background: selectedBackground,
         note: note.trim() || undefined,
+        photo_url: photoUrl || undefined,
       });
       setShowModal(false);
       resetForm();
@@ -148,6 +152,27 @@ export default function IdPhoto() {
     }
   };
 
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      setPhotoUrl(event.target?.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemovePhoto = () => {
+    setPhotoUrl('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleUploadClick = () => {
+    fileInputRef.current?.click();
+  };
+
   const resetForm = () => {
     setSelectedCustomerId(null);
     setCustomerSearch('');
@@ -159,6 +184,7 @@ export default function IdPhoto() {
     setSelectedSize('one_inch');
     setSelectedBackground('white');
     setNote('');
+    setPhotoUrl('');
   };
 
   const closeModal = () => {
@@ -210,6 +236,7 @@ export default function IdPhoto() {
               <th className="px-5 py-3 font-medium">客户姓名</th>
               <th className="px-5 py-3 font-medium">规格</th>
               <th className="px-5 py-3 font-medium">背景色</th>
+              <th className="px-5 py-3 font-medium">照片</th>
               <th className="px-5 py-3 font-medium">金额</th>
               <th className="px-5 py-3 font-medium">状态</th>
               <th className="px-5 py-3 font-medium">时间</th>
@@ -219,7 +246,7 @@ export default function IdPhoto() {
           <tbody>
             {orders.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-12 text-center text-gray-400">暂无订单</td>
+                <td colSpan={9} className="py-12 text-center text-gray-400">暂无订单</td>
               </tr>
             ) : (
               orders.map((order) => (
@@ -235,6 +262,24 @@ export default function IdPhoto() {
                       />
                       {BACKGROUND_LABELS[order.background] || order.background}
                     </span>
+                  </td>
+                  <td className="px-5 py-3">
+                    {order.photo_url ? (
+                      <button
+                        onClick={() => setPreviewPhotoUrl(order.photo_url)}
+                        className="block"
+                      >
+                        <img
+                          src={order.photo_url}
+                          alt="证件照"
+                          className="w-10 h-12 object-cover rounded border border-gray-200"
+                        />
+                      </button>
+                    ) : (
+                      <div className="w-10 h-12 flex items-center justify-center rounded border border-dashed border-gray-200 bg-gray-50">
+                        <Image className="w-4 h-4 text-gray-300" />
+                      </div>
+                    )}
                   </td>
                   <td className="px-5 py-3 font-medium">{formatCurrency(order.price)}</td>
                   <td className="px-5 py-3">
@@ -261,6 +306,28 @@ export default function IdPhoto() {
           </tbody>
         </table>
       </div>
+
+      {previewPhotoUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div
+            className="absolute inset-0 bg-black/60"
+            onClick={() => setPreviewPhotoUrl(null)}
+          />
+          <div className="relative max-w-3xl max-h-[90vh] mx-4">
+            <button
+              onClick={() => setPreviewPhotoUrl(null)}
+              className="absolute -top-10 right-0 p-2 text-white hover:text-gray-200"
+            >
+              <X className="w-6 h-6" />
+            </button>
+            <img
+              src={previewPhotoUrl}
+              alt="照片预览"
+              className="max-w-full max-h-[85vh] rounded-lg shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -394,6 +461,50 @@ export default function IdPhoto() {
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">成片照片</label>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileSelect}
+                  accept="image/*"
+                  className="hidden"
+                />
+                {photoUrl ? (
+                  <div className="space-y-3">
+                    <img
+                      src={photoUrl}
+                      alt="照片预览"
+                      className="max-h-48 mx-auto rounded-lg object-contain"
+                    />
+                    <div className="flex justify-center gap-2">
+                      <button
+                        onClick={handleUploadClick}
+                        className="btn-secondary text-sm flex items-center gap-1.5"
+                      >
+                        <Upload className="w-4 h-4" />
+                        更换
+                      </button>
+                      <button
+                        onClick={handleRemovePhoto}
+                        className="btn-secondary text-sm flex items-center gap-1.5 text-red-500 hover:text-red-600"
+                      >
+                        <X className="w-4 h-4" />
+                        移除
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={handleUploadClick}
+                    className="w-full border-2 border-dashed border-gray-200 rounded-lg p-6 flex flex-col items-center justify-center gap-2 hover:border-forest-300 hover:bg-forest-50/50 transition-colors"
+                  >
+                    <Upload className="w-8 h-8 text-gray-400" />
+                    <span className="text-sm text-gray-500">点击上传照片</span>
+                  </button>
+                )}
               </div>
 
               <div className="bg-cream rounded-lg p-4 text-center">
