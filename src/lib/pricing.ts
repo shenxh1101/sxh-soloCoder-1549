@@ -33,6 +33,42 @@ export const STATUS_LABELS: Record<string, string> = {
   completed: '已完成',
 };
 
+export const PHOTO_STATUS_LABELS: Record<string, string> = {
+  '': '未设置',
+  'email_sent': '电子版已发',
+  'retake_needed': '待重拍',
+  'picked_up': '客户已取',
+  'printed': '已打印',
+};
+
+export const PHOTO_STATUS_OPTIONS = [
+  { value: '', label: '全部状态' },
+  { value: 'email_sent', label: '电子版已发' },
+  { value: 'retake_needed', label: '待重拍' },
+  { value: 'picked_up', label: '客户已取' },
+  { value: 'printed', label: '已打印' },
+];
+
+export const PHOTO_STATUS_COLORS: Record<string, string> = {
+  '': 'bg-gray-100 text-gray-600',
+  'email_sent': 'bg-blue-100 text-blue-700',
+  'retake_needed': 'bg-orange-100 text-orange-700',
+  'picked_up': 'bg-green-100 text-green-700',
+  'printed': 'bg-forest-100 text-forest-700',
+};
+
+export const FOLLOWUP_STATUS_LABELS: Record<string, string> = {
+  pending: '待回访',
+  completed: '已完成',
+  cancelled: '已取消',
+};
+
+export const FOLLOWUP_STATUS_COLORS: Record<string, string> = {
+  pending: 'bg-yellow-100 text-yellow-700',
+  completed: 'bg-green-100 text-green-700',
+  cancelled: 'bg-gray-100 text-gray-600',
+};
+
 export function calcIdPhotoPrice(size: string): number {
   return ID_PHOTO_PRICES[size] || 0;
 }

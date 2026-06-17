@@ -23,10 +23,12 @@ export const api = {
   updateCustomer: (id: number, data: { name: string; phone: string }) =>
     request<any>(`/customers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 
-  getIdPhotos: (filters?: { status?: string; date?: string }) => {
+  getIdPhotos: (filters?: { status?: string; date?: string; has_photo?: boolean; photo_status?: string }) => {
     const params = new URLSearchParams();
     if (filters?.status) params.set('status', filters.status);
     if (filters?.date) params.set('date', filters.date);
+    if (filters?.has_photo !== undefined) params.set('has_photo', String(filters.has_photo));
+    if (filters?.photo_status) params.set('photo_status', filters.photo_status);
     const qs = params.toString();
     return request<any[]>(`/id-photos${qs ? `?${qs}` : ''}`);
   },
@@ -57,6 +59,27 @@ export const api = {
     request<any[]>(`/inventory/logs${size ? `?size=${size}` : ''}`),
 
   getMonthlyStats: (month: string) => request<any>(`/statistics/monthly?month=${month}`),
-  getTrend: () => request<any[]>('/statistics/trend'),
+  getTrend: (month?: string) => {
+    const params = new URLSearchParams();
+    if (month) params.set('month', month);
+    const qs = params.toString();
+    return request<any[]>(`/statistics/trend${qs ? `?${qs}` : ''}`);
+  },
   getRanking: (month: string) => request<any[]>(`/statistics/ranking?month=${month}`),
+
+  getFollowups: (filters?: { date?: string; customer_id?: number; status?: string }) => {
+    const params = new URLSearchParams();
+    if (filters?.date) params.set('date', filters.date);
+    if (filters?.customer_id !== undefined) params.set('customer_id', String(filters.customer_id));
+    if (filters?.status) params.set('status', filters.status);
+    const qs = params.toString();
+    return request<any[]>(`/followups${qs ? `?${qs}` : ''}`);
+  },
+  getTodayFollowups: () => request<any[]>('/followups/today'),
+  createFollowup: (data: { customer_id: number; followup_date: string; content?: string; status?: string }) =>
+    request<any>('/followups', { method: 'POST', body: JSON.stringify(data) }),
+  updateFollowup: (id: number, data: any) =>
+    request<any>(`/followups/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteFollowup: (id: number) =>
+    request<void>(`/followups/${id}`, { method: 'DELETE' }),
 };

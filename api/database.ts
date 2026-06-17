@@ -31,6 +31,7 @@ db.exec(`
     status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'completed')),
     note TEXT DEFAULT '',
     photo_url TEXT DEFAULT '',
+    photo_status TEXT NOT NULL DEFAULT '' CHECK(photo_status IN ('', 'email_sent', 'retake_needed', 'picked_up', 'printed')),
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(id)
@@ -66,12 +67,28 @@ db.exec(`
     note TEXT DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS customer_followups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL,
+    followup_date DATE NOT NULL,
+    content TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'completed', 'cancelled')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (customer_id) REFERENCES customers(id)
+  );
 `)
 
 const columns = db.prepare("PRAGMA table_info(id_photo_orders)").all() as { name: string }[]
 const hasPhotoUrl = columns.some(c => c.name === 'photo_url')
 if (!hasPhotoUrl) {
   db.exec('ALTER TABLE id_photo_orders ADD COLUMN photo_url TEXT DEFAULT ""')
+}
+
+const hasPhotoStatus = columns.some(c => c.name === 'photo_status')
+if (!hasPhotoStatus) {
+  db.exec("ALTER TABLE id_photo_orders ADD COLUMN photo_status TEXT NOT NULL DEFAULT ''")
 }
 
 const inventoryCount = db.prepare('SELECT COUNT(*) as count FROM inventory').get() as { count: number }

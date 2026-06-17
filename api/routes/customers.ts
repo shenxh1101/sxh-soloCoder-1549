@@ -46,9 +46,33 @@ router.get('/:id', (req: Request, res: Response): void => {
       'SELECT * FROM printing_orders WHERE customer_id = ? ORDER BY created_at DESC'
     ).all(id)
 
+    const lastIdPhotoDate = db.prepare(
+      'SELECT MAX(created_at) as date FROM id_photo_orders WHERE customer_id = ?'
+    ).get(id) as { date: string | null }
+
+    const lastPrintingDate = db.prepare(
+      'SELECT MAX(created_at) as date FROM printing_orders WHERE customer_id = ?'
+    ).get(id) as { date: string | null }
+
+    const pendingFollowups = db.prepare(
+      "SELECT COUNT(*) as count FROM customer_followups WHERE customer_id = ? AND status = 'pending'"
+    ).get(id) as { count: number }
+
+    const followups = db.prepare(
+      'SELECT * FROM customer_followups WHERE customer_id = ? ORDER BY followup_date DESC, created_at DESC'
+    ).all(id)
+
     res.json({
       success: true,
-      data: { ...(customer as Record<string, unknown>), id_photo_orders: idPhotoOrders, printing_orders: printingOrders },
+      data: {
+        ...(customer as Record<string, unknown>),
+        id_photo_orders: idPhotoOrders,
+        printing_orders: printingOrders,
+        last_id_photo_date: lastIdPhotoDate.date,
+        last_printing_date: lastPrintingDate.date,
+        pending_followups: pendingFollowups.count,
+        followups,
+      },
     })
   } catch (error) {
     res.status(500).json({ success: false, error: (error as Error).message })

@@ -6,6 +6,9 @@ import {
   ID_PHOTO_LABELS,
   BACKGROUND_LABELS,
   STATUS_LABELS,
+  PHOTO_STATUS_LABELS,
+  PHOTO_STATUS_OPTIONS,
+  PHOTO_STATUS_COLORS,
   calcIdPhotoPrice,
   formatCurrency,
   formatDateTime,
@@ -27,6 +30,8 @@ export default function IdPhoto() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [dateFilter, setDateFilter] = useState('');
+  const [photoFilter, setPhotoFilter] = useState<'all' | 'has' | 'none'>('all');
+  const [photoStatusFilter, setPhotoStatusFilter] = useState('');
   const [showModal, setShowModal] = useState(false);
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
@@ -50,9 +55,12 @@ export default function IdPhoto() {
 
   const fetchOrders = useCallback(async () => {
     try {
-      const filters: { status?: string; date?: string } = {};
+      const filters: { status?: string; date?: string; has_photo?: boolean; photo_status?: string } = {};
       if (statusFilter) filters.status = statusFilter;
       if (dateFilter) filters.date = dateFilter;
+      if (photoFilter === 'has') filters.has_photo = true;
+      if (photoFilter === 'none') filters.has_photo = false;
+      if (photoStatusFilter) filters.photo_status = photoStatusFilter;
       const data = await api.getIdPhotos(Object.keys(filters).length > 0 ? filters : undefined);
       setOrders(data);
     } catch (err) {
@@ -60,7 +68,7 @@ export default function IdPhoto() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, dateFilter]);
+  }, [statusFilter, dateFilter, photoFilter, photoStatusFilter]);
 
   useEffect(() => {
     fetchOrders();
@@ -210,7 +218,7 @@ export default function IdPhoto() {
         </button>
       </div>
 
-      <div className="card p-4 flex items-center gap-4">
+      <div className="card p-4 flex items-center gap-4 flex-wrap">
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -226,6 +234,49 @@ export default function IdPhoto() {
           onChange={(e) => setDateFilter(e.target.value)}
           className="input-field w-auto"
         />
+        <div className="flex gap-1 p-1 bg-gray-100 rounded-lg">
+          <button
+            onClick={() => setPhotoFilter('all')}
+            className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
+              photoFilter === 'all'
+                ? 'bg-white text-forest-600 font-medium shadow-sm'
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            全部
+          </button>
+          <button
+            onClick={() => setPhotoFilter('has')}
+            className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
+              photoFilter === 'has'
+                ? 'bg-white text-forest-600 font-medium shadow-sm'
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            有成片
+          </button>
+          <button
+            onClick={() => setPhotoFilter('none')}
+            className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
+              photoFilter === 'none'
+                ? 'bg-white text-forest-600 font-medium shadow-sm'
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            无成片
+          </button>
+        </div>
+        <select
+          value={photoStatusFilter}
+          onChange={(e) => setPhotoStatusFilter(e.target.value)}
+          className="select-field w-auto"
+        >
+          {PHOTO_STATUS_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="card overflow-hidden">
@@ -237,6 +288,7 @@ export default function IdPhoto() {
               <th className="px-5 py-3 font-medium">规格</th>
               <th className="px-5 py-3 font-medium">背景色</th>
               <th className="px-5 py-3 font-medium">照片</th>
+              <th className="px-5 py-3 font-medium">照片状态</th>
               <th className="px-5 py-3 font-medium">金额</th>
               <th className="px-5 py-3 font-medium">状态</th>
               <th className="px-5 py-3 font-medium">时间</th>
@@ -246,7 +298,7 @@ export default function IdPhoto() {
           <tbody>
             {orders.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-gray-400">暂无订单</td>
+                <td colSpan={10} className="py-12 text-center text-gray-400">暂无订单</td>
               </tr>
             ) : (
               orders.map((order) => (
@@ -280,6 +332,11 @@ export default function IdPhoto() {
                         <Image className="w-4 h-4 text-gray-300" />
                       </div>
                     )}
+                  </td>
+                  <td className="px-5 py-3">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${PHOTO_STATUS_COLORS[order.photo_status || ''] || 'bg-gray-100 text-gray-600'}`}>
+                      {PHOTO_STATUS_LABELS[order.photo_status || ''] || '未设置'}
+                    </span>
                   </td>
                   <td className="px-5 py-3 font-medium">{formatCurrency(order.price)}</td>
                   <td className="px-5 py-3">

@@ -28,13 +28,10 @@ export default function Statistics() {
     api.getRanking(month)
       .then(setRanking)
       .catch(() => setRanking([]));
-  }, [month]);
-
-  useEffect(() => {
-    api.getTrend()
+    api.getTrend(month)
       .then(setTrend)
       .catch(() => setTrend([]));
-  }, []);
+  }, [month]);
 
   const rankingData = ranking.map((r: any) => ({
     ...r,

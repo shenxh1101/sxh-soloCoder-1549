@@ -42,16 +42,33 @@ router.get('/monthly', (req: Request, res: Response): void => {
 
 router.get('/trend', (req: Request, res: Response): void => {
   try {
+    const { month } = req.query
+
+    let startMonth: string
+    let endMonth: string
+
+    if (month && typeof month === 'string') {
+      const startResult = db.prepare("SELECT strftime('%Y-%m', ? || '-01', '-2 months') as month").get(month) as { month: string }
+      startMonth = startResult.month
+      const endResult = db.prepare("SELECT strftime('%Y-%m', ? || '-01', '+3 months') as month").get(month) as { month: string }
+      endMonth = endResult.month
+    } else {
+      const startResult = db.prepare("SELECT strftime('%Y-%m', 'now', '-5 months') as month").get() as { month: string }
+      startMonth = startResult.month
+      const endResult = db.prepare("SELECT strftime('%Y-%m', 'now') as month").get() as { month: string }
+      endMonth = endResult.month
+    }
+
     const months = db.prepare(`
       WITH RECURSIVE months(month) AS (
-        SELECT strftime('%Y-%m', 'now', '-5 months')
+        SELECT ?
         UNION ALL
         SELECT strftime('%Y-%m', month || '-01', '+1 month')
         FROM months
-        WHERE month < strftime('%Y-%m', 'now')
+        WHERE month < ?
       )
       SELECT month FROM months ORDER BY month
-    `).all() as { month: string }[]
+    `).all(startMonth, endMonth) as { month: string }[]
 
     const trend = months.map(({ month }) => {
       const idPhotoStats = db.prepare(

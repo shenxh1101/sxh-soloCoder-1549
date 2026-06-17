@@ -16,6 +16,7 @@ import idPhotoRoutes from './routes/id-photos.js'
 import printingRoutes from './routes/printings.js'
 import inventoryRoutes from './routes/inventory.js'
 import statisticsRoutes from './routes/statistics.js'
+import followupRoutes from './routes/followups.js'
 
 // for esm mode
 const __filename = fileURLToPath(import.meta.url)
@@ -41,6 +42,7 @@ app.use('/api/id-photos', idPhotoRoutes)
 app.use('/api/printings', printingRoutes)
 app.use('/api/inventory', inventoryRoutes)
 app.use('/api/statistics', statisticsRoutes)
+app.use('/api/followups', followupRoutes)
 
 /**
  * health

@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Camera, Printer, TrendingUp, AlertTriangle } from 'lucide-react';
+import { Camera, Printer, TrendingUp, AlertTriangle, Phone, Check } from 'lucide-react';
 import { api } from '@/lib/api';
-import { formatCurrency, formatDateTime, STATUS_LABELS } from '@/lib/pricing';
+import { formatCurrency, formatDateTime, STATUS_LABELS, FOLLOWUP_STATUS_LABELS, FOLLOWUP_STATUS_COLORS } from '@/lib/pricing';
 
 interface Order {
   id: number;
@@ -20,6 +20,7 @@ export default function Dashboard() {
   const [alerts, setAlerts] = useState<any[]>([]);
   const [recentIdPhotos, setRecentIdPhotos] = useState<any[]>([]);
   const [recentPrintings, setRecentPrintings] = useState<any[]>([]);
+  const [todayFollowups, setTodayFollowups] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   const today = new Date().toISOString().split('T')[0];
@@ -27,18 +28,20 @@ export default function Dashboard() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const [idPhotos, printings, inventoryAlerts, recentPhotos, recentPrints] = await Promise.all([
+        const [idPhotos, printings, inventoryAlerts, recentPhotos, recentPrints, followups] = await Promise.all([
           api.getIdPhotos({ date: today }),
           api.getPrintings({ date: today }),
           api.getInventoryAlerts(),
           api.getIdPhotos(),
           api.getPrintings(),
+          api.getTodayFollowups(),
         ]);
         setTodayIdPhotos(idPhotos);
         setTodayPrintings(printings);
         setAlerts(inventoryAlerts);
         setRecentIdPhotos(recentPhotos);
         setRecentPrintings(recentPrints);
+        setTodayFollowups(followups);
       } catch (err) {
         console.error('Failed to fetch dashboard data:', err);
       } finally {
@@ -53,6 +56,16 @@ export default function Dashboard() {
     todayPrintings.reduce((sum, o) => sum + (o.price || 0), 0);
 
   const alertCount = alerts.length;
+
+  const handleCompleteFollowup = async (id: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await api.updateFollowup(id, { status: 'completed' });
+      setTodayFollowups((prev) => prev.filter((f) => f.id !== id));
+    } catch (err) {
+      console.error('Failed to complete followup:', err);
+    }
+  };
 
   const recentOrders: Order[] = [
     ...recentIdPhotos.slice(0, 5).map((o) => ({
@@ -153,6 +166,48 @@ export default function Dashboard() {
           <AlertTriangle className="w-4 h-4" />
           库存入库
         </button>
+      </div>
+
+      <div className="card p-5">
+        <h2 className="section-title mb-4">今日待回访</h2>
+        {todayFollowups.length === 0 ? (
+          <div className="py-8 text-center text-gray-400">今日暂无回访待办</div>
+        ) : (
+          <div className="space-y-2">
+            {todayFollowups.map((followup) => (
+              <div
+                key={followup.id}
+                onClick={() => navigate(`/customers/${followup.customer_id}`)}
+                className="flex items-center gap-4 p-3 rounded-lg bg-gray-50/50 hover:bg-gold-50 transition-colors cursor-pointer group"
+              >
+                <div className="w-10 h-10 rounded-full bg-gold-100 flex items-center justify-center flex-shrink-0">
+                  <Phone className="w-4 h-4 text-gold-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-gray-800">{followup.customer_name}</span>
+                    {followup.customer_phone && (
+                      <span className="text-sm text-gray-400">{followup.customer_phone}</span>
+                    )}
+                  </div>
+                  {followup.content && (
+                    <div className="text-sm text-gray-500 mt-0.5 truncate">{followup.content}</div>
+                  )}
+                </div>
+                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${FOLLOWUP_STATUS_COLORS[followup.status] || 'bg-gray-100 text-gray-600'}`}>
+                  {FOLLOWUP_STATUS_LABELS[followup.status] || followup.status}
+                </span>
+                <button
+                  onClick={(e) => handleCompleteFollowup(followup.id, e)}
+                  className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg bg-forest-600 text-white hover:bg-forest-700 transition-all flex-shrink-0"
+                  title="设为完成"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="card p-5">
